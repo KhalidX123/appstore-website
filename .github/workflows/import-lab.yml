@@ -1,0 +1,31 @@
+name: Import local lab branches
+on:
+  push:
+    paths:
+      - '.github/workflows/import-lab.yml'
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore the lab history for pull requests
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git bundle verify AppStore.bundle
+          git fetch ./AppStore.bundle 'refs/heads/*:refs/remotes/lab/*'
+          base=$(git rev-parse refs/remotes/lab/feature/home-page~2)
+          git merge --no-commit --allow-unrelated-histories -X theirs "$base"
+          git restore --source="$base" --staged --worktree README.md
+          git rm AppStore.bundle
+          git commit -m 'Connect local and GitHub histories at the project scaffold'
+          git push origin HEAD:main
+          for branch in home-page product-page contact-page header-update-A header-update-B; do
+            git push origin "refs/remotes/lab/feature/$branch:refs/heads/feature/$branch"
+          done
